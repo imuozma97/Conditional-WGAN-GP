@@ -35,7 +35,7 @@ class Training(tf.keras.Model):
         self.lambda_term = lambda_term
         self.image_size = image_size
 
-        self.power = Power(self.image_size)
+        self.power = Power(self.image_size, physical_units = True)  
 
         # lambda_t = r * ||grad L_adv|| / ||grad L_psd||, suavizado con una media móvil (EMA)
         self.grad_ratio_value = grad_ratio

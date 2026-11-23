@@ -19,7 +19,7 @@ from transforms import backward
 
 class Training(tf.keras.Model):
 
-    def __init__(self, data_class, discriminator, generator, batch_size, ncritic, trained_models_folder, generated_images_folder,  lambda_term, image_size, lambda_psd_schedule = None, use_psd_loss = True):
+    def __init__(self, data_class, discriminator, generator, batch_size, ncritic, trained_models_folder, generated_images_folder,  lambda_term, image_size, use_psd_loss = True):
         super().__init__()
         self.discriminator = discriminator
         self.generator = generator
@@ -30,11 +30,10 @@ class Training(tf.keras.Model):
         self.ncritic = ncritic
         self.use_psd_loss = use_psd_loss
         self.data_class = data_class
-        self.lambda_psd_schedule = lambda_psd_schedule
         self.lambda_term = lambda_term
         self.image_size = image_size
 
-        self.power = Power(self.image_size)
+        self.power = Power(self.image_size, physical_units = True) 
 
         self.lambda_psd = tf.Variable(0.0, trainable=False, dtype=tf.float32, name="lambda_psd")
 
@@ -179,7 +178,6 @@ class Training(tf.keras.Model):
         
             
         for epoch in range(start_epoch, epochs):
-            self.lambda_psd.assign(float(self.lambda_psd_schedule(epoch)))
             self.current_epoch = epoch
             batch_count = 0
             wass_loss, disc_loss_r, disc_loss_f  = 0, 0, 0
