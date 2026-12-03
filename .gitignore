@@ -8,13 +8,20 @@ condor_logs/
 *.sh
 *.sub
 *.hdf5
-*.png
 *.pdf
+Prueba/
+Prueba128/
+Anteriores/
+Superresolution/
 Results-64/
 Results-128/
 Training128/
 Real-images/
+Cubo_663_titulo/
+Cubo_683_titulo/
 download_sim.py
 graph_loss.py
 requirements.txt
+figura_interp.py
+Generate-results/diagnostico_masa.py
 

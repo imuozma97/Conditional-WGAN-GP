@@ -15,8 +15,7 @@ n_bar = n_bar_64 if SIZE == 64 else n_bar_128
 image_size = image_size_64 if SIZE == 64 else image_size_128
 
 datos = Dataset(batch_size, buffer_size = 918)
-power = Power(image_size, physical_units = True)          # normalización de entrenamiento, 31 bins
-
+power = Power(image_size, physical_units = True)          
 n_part, red = datos.load_npart(f"Data3D-{SIZE}.hdf5")
 delta = datos.delta(n_part, n_bar).astype(np.float32)
 
