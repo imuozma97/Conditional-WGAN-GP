@@ -20,14 +20,16 @@ for gpu in gpus:
 
 from preprocess_data import Dataset
 from config import batch_size, ncritic3, n_bar_64, image_size_64
-from architectures.generators import Generator_film_linear_swish
+from architectures.generators import Generator_prueba
 from architectures.discriminators import Discriminator_projection_swish
 from training import Training
 from transforms import forward
 
 
-trained_models_folder = "Training3D/6-models"
-generated_images_folder = "Training3D/6-images"
+trained_models_folder = "Prueba/2-models"
+generated_images_folder = "Prueba/2-images"
+os.makedirs(generated_images_folder, exist_ok = True)
+os.makedirs(trained_models_folder, exist_ok = True)
 
 
 #Cargamos las clases necesarias
@@ -46,16 +48,16 @@ psd_max, psd_min, mean_psd, _, _ = datos.load_psd("psd-data/PSD_delta_64.npz")
 dataset = datos.crea_dataset(forw, z_vals, psd_max, psd_min, mean_psd)
 
 #Cargamos el Discriminador y Generador
-generator = Generator_film_linear_swish(filter1 = 256, filter2 = 128, filter3 = 64)
+generator = Generator_prueba(filter1 = 256, filter2 = 128, filter3 = 64)
 discriminator = Discriminator_projection_swish(filter1 = 32, filter2 = 64, filter3 = 128, layer = "F")
 
 
 #Cargamos la red principal
 cgan = Training(data_class = datos, discriminator = discriminator, generator = generator, batch_size = batch_size, ncritic = ncritic3, 
                 trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder,
-                lambda_term = 20, image_size = image_size_64, use_psd_loss = False)
-cgan.compile(d_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.00005, beta_1 = 0, beta_2 = 0.9),
-             g_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.0001, beta_1 = 0, beta_2 = 0.9))
+                lambda_term = 10, image_size = image_size_64, use_psd_loss = False)
+cgan.compile(d_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.0001, beta_1 = 0, beta_2 = 0.9),
+             g_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.00005, beta_1 = 0, beta_2 = 0.9))
 
 
-cgan.train(dataset, epochs = 20000)
+cgan.train(dataset, epochs = 1000)

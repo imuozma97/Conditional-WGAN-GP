@@ -27,14 +27,16 @@ for gpu in gpus:
 from preprocess_data import Dataset
 from generate import Fake_images
 from config import ncritic3, n_bar_128, image_size_128, num_cv, num_classes
-from architectures.generators128 import Generator_film_linear_swish
+from architectures.generators128 import Generator_prueba
 from architectures.discriminators128 import Discriminator_projection_swish
-from training_dyn import Training
+from training import Training
 from transforms import forward, backward
 
 
-trained_models_folder = "Results128/psd_dyn-models"
-generated_images_folder = "Results128/psd_dyn-images"
+trained_models_folder = "Prueba128/1-models"
+generated_images_folder = "Prueba128/1-images"
+os.makedirs(generated_images_folder, exist_ok = True)
+os.makedirs(trained_models_folder, exist_ok = True)
 
 """
 #Cargamos las clases necesarias
@@ -51,13 +53,13 @@ z_vals = datos.factor_escala(red)
 
 
 #Cargamos las clases necesarias
-batch_size1 = 16
+batch_size1 = 17
 datos= Dataset(batch_size1, buffer_size = 918)
 imagenes = Fake_images(N = num_cv, image_size = image_size_128, trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder) 
 
 #Cargamos los datos: número de partículas y redshift
 print("Cargamos los datos")
-file = "Entrenamiento128/datos_reales_final_c300.npz"
+file = "Results-128/datos_reales_final_c300.npz"
 
 with np.load(file) as f:
     forw_final = f["data"]
@@ -69,16 +71,16 @@ psd_max, psd_min, mean_psd, psd_sigma, _ = datos.load_psd("psd-data/PSD_delta_12
 dataset = datos.crea_dataset(forw_final, z_vals_final, psd_max, psd_min, mean_psd)
 
 #Cargamos el Discriminador y Generador
-generator = Generator_film_linear_swish(filter1 = 128, filter2 = 64, filter3 = 32, filter4 = 16)
+generator = Generator_prueba(filter1 = 128, filter2 = 64, filter3 = 32, filter4 = 16)
 discriminator = Discriminator_projection_swish(filter1 = 16, filter2 = 32, filter3 = 64, filter4 = 128, layer = "F")
 
 
 #Cargamos la red principal
-cgan = Training128(data_class = datos, discriminator = discriminator, generator = generator,  ncritic = ncritic3, 
+cgan = Training(data_class = datos, discriminator = discriminator, generator = generator, batch_size = batch_size1, ncritic = ncritic3, 
                 trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder,
-                lambda_term = 40, image_size = image_size_128, use_psd_loss = True, grad_ratio = 0.5, warmup_epochs = 0)
-cgan.compile(d_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.00002, beta_1 = 0, beta_2 = 0.9),
-             g_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.0001, beta_1 = 0, beta_2 = 0.9))
+                lambda_term = 10, image_size = image_size_128, use_psd_loss = True, grad_ratio = 0.5)
+cgan.compile(d_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.0001, beta_1 = 0, beta_2 = 0.9),
+             g_optimizer = tf.keras.optimizers.Adam(learning_rate = 0.00005, beta_1 = 0, beta_2 = 0.9))
 
 
-cgan.train(dataset, epochs = 20000)
+cgan.train(dataset, epochs = 1000)
