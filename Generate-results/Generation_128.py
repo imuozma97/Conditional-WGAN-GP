@@ -34,7 +34,7 @@ z_vals = datos.factor_escala(red)
 delta = datos.delta(n_part, n_bar_128)
 del n_part
 data_real_agrupados = datos.reordenacion(num_cv, delta)
-del delta
+#del delta
 
 k_values = power.k_centers
 
@@ -96,7 +96,7 @@ histogramas = Histogramas(generated_images_folder, red)
 histogramas.all_histogramas_curva(N, desnorm_fake_agrupados, data_real_agrupados, "desnorm", epoch, red, f"histo_github_{epoch}")
 
 
-#Coherencia temporal: pendiente de adaptar a 128^3 (coherencia_temp.py no está en el repositorio)
-coherence(data_real, desnorm_fake, image_size = image_size_128, N = N)
+#Coherencia temporal:
+coherence(delta, desnorm_fake, image_size = image_size_128, N = N)
 
 imagenes.save_generated_vtk(desnorm_fake, z_vals, output_folder=os.path.join(trained_models_folder, f"vtk_epoch_{epoch}"), log_scale=True)
