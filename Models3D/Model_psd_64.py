@@ -26,8 +26,8 @@ from training import Training
 from transforms import forward
 
 
-trained_models_folder = "Results64/psd-models"
-generated_images_folder = "Results64/psd-images"
+trained_models_folder = "Results-64/psd-models"
+generated_images_folder = "Results-64/psd-images"
 os.makedirs(generated_images_folder, exist_ok = True)
 os.makedirs(trained_models_folder, exist_ok = True)
 
