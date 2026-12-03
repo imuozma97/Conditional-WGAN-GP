@@ -28,9 +28,9 @@ E_μ = 0.13 · E_σ = 0.20 (epoch 663)
 ### 64³ with PSD term, interpolating unseen redshifts
 Trained without z = 3, 1.72 and 0.46. Errors at those redshifts: E_μ = 0.10 · E_σ = 0.25 (epoch 620)
 
-![Generated cube](assets/psd_64_interp/cubo.gif)
+![Generated cube](/psd_64_interp/cubo.gif)
 
-<img src="figuras_github/gif_psd_histo_interp64.png" width="1000">
+<img src="gifs/gif_psd_histo_interp64.png" width="1000">
 
 ### 128³ baseline (no PSD term)
 E_μ = 1.27 · E_σ = 4.70 (epoch 439)

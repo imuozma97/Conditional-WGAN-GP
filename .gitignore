@@ -8,9 +8,6 @@ condor_logs/
 *.sh
 *.sub
 *.hdf5
-*.pdf
-Prueba/
-Prueba128/
 Anteriores/
 Superresolution/
 Results-64/
