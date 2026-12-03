@@ -11,26 +11,33 @@ Trained on the IllustrisTNG-DM cosmic-variance set of [CAMELS](https://camels.re
 Errors refer to the relative error of the mean power spectrum (E_μ) and of its dispersion (E_σ).
 
 ### 64³ baseline (no PSD term)
-E_μ = 1.2 · E_σ = 3.7 (epoch 683)
+E_μ = 1.09 · E_σ = 3.09 (epoch 943)
 
-![Generated cube](gifs/gif_cubo_683.gif)
+![Generated cube]()
 
 <img src="gifs/gif_psd_histo_base64.gif" width="900">
+
+
 
 
 ### 64³ with PSD term
 E_μ = 0.13 · E_σ = 0.20 (epoch 663)
 
-![Generated cube](gifs/gif_cubo_663.gif)
+![Generated cube]()
 
 <img src="gifs/gif_psd_histo_psd64.gif" width="900">
+
+
 
 ### 64³ with PSD term, interpolating unseen redshifts
 Trained without z = 3, 1.72 and 0.46. Errors at those redshifts: E_μ = 0.10 · E_σ = 0.25 (epoch 620)
 
-![Generated cube](/psd_64_interp/cubo.gif)
+![Generated cube]()
 
 <img src="gifs/gif_psd_histo_interp64.png" width="1000">
+
+
+
 
 ### 128³ baseline (no PSD term)
 E_μ = 1.27 · E_σ = 4.70 (epoch 439)
@@ -39,12 +46,15 @@ E_μ = 1.27 · E_σ = 4.70 (epoch 439)
 
 <img src="gifs/gif_psd_histo_439.gif" width="900">
 
+
+
+
 ### 128³ with PSD term
 E_μ = 0.32 · E_σ = 0.26 (epoch 422)
 
 ![Generated cube](assets/psd_128/cubo.gif)
 
-<img src="gifs/gif_psd_histo_422.gif" width="900">|
+<img src="gifs/gif_psd_histo_psd128.gif" width="900">|
 
 
 The files to run for training are located in the `Models3D` folder:
