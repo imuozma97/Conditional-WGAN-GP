@@ -11,7 +11,6 @@ from preprocess_data import Dataset
 from power import Power
 from config import batch_size, image_size_64, num_cv, n_bar_64
 from histo import Histogramas
-from gif import gif
 from transforms import forward, backward
 
 trained_models_folder = "Results-64/interp-models"

@@ -7,13 +7,13 @@ import os
 import numpy as np
 
 from generate import Fake_images
-from transforms import backward_2
+from transforms import backward
 from preprocess_data import Dataset
-from config import batch_size1, image_size_64, num_cv, boxsize, n_bar_64
+from config import batch_size, image_size_64, num_cv, boxsize, n_bar_64
 
 generated_images_folder = "Real-images"
 trained_models_folder =  "Real-images"
-datos= Dataset(batch_size1, buffer_size = 918)
+datos= Dataset(batch_size, buffer_size = 918)
 N=100
 imagenes = Fake_images(N = N, image_size = image_size_64, trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder) 
 
