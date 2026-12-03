@@ -11,6 +11,7 @@ import os
 import numpy as np
 
 from config import embedding_dim
+from transforms import forward, backward
 
 class FiLMLayer(tf.keras.layers.Layer):
     def __init__(self, n_channels):
@@ -26,6 +27,73 @@ class FiLMLayer(tf.keras.layers.Layer):
 
         return gamma * x + beta
         
+
+
+
+class Generator_film_linear_swish(tf.keras.Model):
+    def __init__(self, filter1, filter2, filter3):
+        super().__init__()
+        self.filter1 = filter1
+        self.filter2 = filter2
+        self.filter3 = filter3
+
+        self.z_embedding = tf.keras.Sequential([
+            tf.keras.layers.Dense(embedding_dim, activation='swish'),
+            tf.keras.layers.Dense(embedding_dim, activation='swish'),
+        ])
+
+       #Cubo inicial y reshape
+        self.dense = tf.keras.layers.Dense(8 * 8 * 8 * filter1)
+        self.reshape = tf.keras.layers.Reshape((8, 8, 8, filter1))
+
+        # Bloque 1
+        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
+        use_bias = True)
+        self.film1 = FiLMLayer(filter1)
+        self.act1 = tf.keras.layers.ReLU()
+
+        # Bloque 2
+        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
+        use_bias = True)
+        self.film2 = FiLMLayer(filter2)
+        self.act2 = tf.keras.layers.ReLU()
+
+        # Bloque 3
+        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
+        use_bias = True)
+        self.film3 = FiLMLayer(filter3)
+        self.act3 = tf.keras.layers.ReLU()
+
+        #Última capa
+        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='softplus',  kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
+
+    def call(self, inputs, training=True):
+        z_latent, z_condition = inputs
+
+        # Condición por el embedding
+        z = self.z_embedding(z_condition, training = training)
+
+        concat = tf.concat([z_latent, z], axis=-1)
+
+        x = self.dense(concat)
+        x = self.reshape(x)
+
+        # Bloques con FiLM
+        x = self.conv1(x)
+        x = self.film1(x, z)
+        x = self.act1(x)
+
+        x = self.conv2(x)
+        x = self.film2(x, z)
+        x = self.act2(x)
+
+        x = self.conv3(x)
+        x = self.film3(x, z)
+        x = self.act3(x)
+
+        return self.out(x, training = training)
+
+
 
 class Generator_film(tf.keras.Model):
     def __init__(self, filter1, filter2, filter3):
@@ -93,12 +161,6 @@ class Generator_film(tf.keras.Model):
 
         return self.out(x, training = training)
 
-
-
-
-
-
-
 class Generator_film_linear(tf.keras.Model):
     def __init__(self, filter1, filter2, filter3):
         super().__init__()
@@ -163,550 +225,7 @@ class Generator_film_linear(tf.keras.Model):
         return self.out(x, training = training)
 
 
-
-
-class Generator_film_linear_swish(tf.keras.Model):
-    def __init__(self, filter1, filter2, filter3):
-        super().__init__()
-        self.filter1 = filter1
-        self.filter2 = filter2
-        self.filter3 = filter3
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim, activation='swish'),
-            tf.keras.layers.Dense(embedding_dim, activation='swish'),
-        ])
-
-       #Cubo inicial y reshape
-        self.dense = tf.keras.layers.Dense(8 * 8 * 8 * filter1)
-        self.reshape = tf.keras.layers.Reshape((8, 8, 8, filter1))
-
-        # Bloque 1
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = True)
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.ReLU()
-
-        # Bloque 2
-        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = True)
-        self.film2 = FiLMLayer(filter2)
-        self.act2 = tf.keras.layers.ReLU()
-
-        # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = True)
-        self.film3 = FiLMLayer(filter3)
-        self.act3 = tf.keras.layers.ReLU()
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear',  kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
-
-    def call(self, inputs, training=True):
-        z_latent, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition, training = training)
-
-        concat = tf.concat([z_latent, z], axis=-1)
-
-        x = self.dense(concat)
-        x = self.reshape(x)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.film1(x, z)
-        x = self.act1(x)
-
-        x = self.conv2(x)
-        x = self.film2(x, z)
-        x = self.act2(x)
-
-        x = self.conv3(x)
-        x = self.film3(x, z)
-        x = self.act3(x)
-
-        return self.out(x, training = training)
-
-
-
-
-class Generator_upscaling(tf.keras.Model):
-    def __init__(self, filter1):
-        super().__init__()
-        self.filter1 = filter1
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim, activation='swish'),
-            tf.keras.layers.Dense(embedding_dim, activation='swish'),
-        ])
-
-       # 64--->128
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = True)
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.ReLU()
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear',  kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
-
-
-    def call(self, inputs, training=True):
-        real_image, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition, training = training)
-
-        concat = tf.concat([real_image, z], axis=-1)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.film1(x, z)
-        x = self.act1(x)
-
-        return self.out(x, training = training)
-
-
-
-
-
-
-
-
-class Generator_film_linear_new(tf.keras.Model):
-    def __init__(self, filter1, filter2, filter3):
-        super().__init__()
-        self.filter1 = filter1
-        self.filter2 = filter2
-        self.filter3 = filter3
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim),
-            tf.keras.layers.Dense(embedding_dim),
-        ])
-
-       #Cubo inicial y reshape
-        self.dense = tf.keras.layers.Dense(8 * 8 * 8 * filter1)
-        self.reshape = tf.keras.layers.Reshape((8, 8, 8, filter1))
-
-        # Bloque 1
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = True)
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.ReLU()
-
-        # Bloque 2
-        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = True)
-        self.film2 = FiLMLayer(filter2)
-        self.act2 = tf.keras.layers.ReLU()
-
-        # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = True)
-        self.film3 = FiLMLayer(filter3)
-        self.act3 = tf.keras.layers.ReLU()
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear',  kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
-
-    def call(self, inputs, training=True):
-        z_latent, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition)
-
-        concat = tf.concat([z_latent, z], axis=-1)
-
-        x = self.dense(concat)
-        x = self.reshape(x)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.film1(x, z)
-        x = self.act1(x)
-
-        x = self.conv2(x)
-        x = self.film2(x, z)
-        x = self.act2(x)
-
-        x = self.conv3(x)
-        x = self.film3(x, z)
-        x = self.act3(x)
-
-        return self.out(x)
-
-
-
-class Generator_film_linear2(tf.keras.Model):
-    def __init__(self, filter1, filter2, filter3):
-        super().__init__()
-        self.filter1 = filter1
-        self.filter2 = filter2
-        self.filter3 = filter3
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim),
-            tf.keras.layers.Dense(embedding_dim),
-        ])
-
-       #Cubo inicial y reshape
-        self.dense = tf.keras.layers.Dense(8 * 8 * 8 * filter1)
-        self.reshape = tf.keras.layers.Reshape((8, 8, 8, filter1))
-
-        # Bloque 1
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = False)
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.ReLU()
-
-        # Bloque 2
-        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = False)
-        self.film2 = FiLMLayer(filter2)
-        self.act2 = tf.keras.layers.ReLU()
-
-        # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = False)
-        self.film3 = FiLMLayer(filter3)
-        self.act3 = tf.keras.layers.ReLU()
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear',  kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
-
-    def call(self, inputs, training=True):
-        z_latent, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition)
-
-        concat = tf.concat([z_latent, z], axis=-1)
-
-        x = self.dense(concat)
-        x = self.reshape(x)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.film1(x, z)
-        x = self.act1(x)
-
-        x = self.conv2(x)
-        x = self.film2(x, z)
-        x = self.act2(x)
-
-        x = self.conv3(x)
-        x = self.film3(x, z)
-        x = self.act3(x)
-
-        return self.out(x)
-
-
-
-
-
-class Generator_film_linear_BN(tf.keras.Model):
-    def __init__(self, filter1, filter2, filter3):
-        super().__init__()
-        self.filter1 = filter1
-        self.filter2 = filter2
-        self.filter3 = filter3
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim),
-            tf.keras.layers.Dense(embedding_dim),
-        ])
-
-       #Cubo inicial y reshape
-        self.dense = tf.keras.layers.Dense(8 * 8 * 8 * filter1)
-        self.reshape = tf.keras.layers.Reshape((8, 8, 8, filter1))
-
-        # Bloque 1
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = False)
-        self.bn1 = tf.keras.layers.BatchNormalization()
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.LeakyReLU(0.01)
-
-        # Bloque 2
-        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = False)
-        self.bn2 = tf.keras.layers.BatchNormalization()
-        self.film2 = FiLMLayer(filter2)
-        self.act2 = tf.keras.layers.LeakyReLU(0.01)
-
-        # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias = False)
-        self.bn3 = tf.keras.layers.BatchNormalization()
-        self.film3 = FiLMLayer(filter3)
-        self.act3 = tf.keras.layers.LeakyReLU(0.01)
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear',  kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
-
-    def call(self, inputs, training=True):
-        z_latent, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition)
-
-        concat = tf.concat([z_latent, z], axis=-1)
-
-        x = self.dense(concat)
-        x = self.reshape(x)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.bn1(x, training = training)
-        x = self.film1(x, z)
-        x = self.act1(x)
-
-        x = self.conv2(x)
-        x = self.bn2(x, training = training)
-        x = self.film2(x, z)
-        x = self.act2(x)
-
-        x = self.conv3(x)
-        x = self.bn3(x, training = training)
-        x = self.film3(x, z)
-        x = self.act3(x)
-
-        return self.out(x)
-
-
-
-
-
-class Generator_film_linear_big(tf.keras.Model):
-    def __init__(self, filter1, filter2, filter3, filter4):
-        super().__init__()
-        self.filter1 = filter1
-        self.filter2 = filter2
-        self.filter3 = filter3
-        self.filter4 = filter4
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim),
-            tf.keras.layers.Dense(embedding_dim),
-        ])
-
-       #Cubo inicial y reshape
-        self.dense = tf.keras.layers.Dense(4 * 4 * 4 * filter1)
-        self.reshape = tf.keras.layers.Reshape((4, 4, 4, filter1))
-
-        # Bloque 1
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias= True)
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.LeakyReLU(0.01)
-
-        # Bloque 2
-        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=True)
-        self.film2 = FiLMLayer(filter2)
-        self.act2 = tf.keras.layers.LeakyReLU(0.01)
-
-        # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=True)
-        self.film3 = FiLMLayer(filter3)
-        self.act3 = tf.keras.layers.LeakyReLU(0.01)
-
-        self.conv4 = tf.keras.layers.Conv3DTranspose(filter4, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=True)
-        self.film4 = FiLMLayer(filter4)
-        self.act4 = tf.keras.layers.LeakyReLU(0.01)
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
-
-    def call(self, inputs, training=True):
-        z_latent, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition)
-
-        concat = tf.concat([z_latent, z], axis=-1)
-
-        x = self.dense(concat)
-        x = self.reshape(x)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.film1(x, z)
-        x = self.act1(x)
-
-        x = self.conv2(x)
-        x = self.film2(x, z)
-        x = self.act2(x)
-
-        x = self.conv3(x)
-        x = self.film3(x, z)
-        x = self.act3(x)
-
-        x = self.conv4(x)
-        x = self.film4(x, z)
-        x = self.act4(x)
-
-        return self.out(x)
-
-
-
-
-class Generator_film_linear_big_noise(tf.keras.Model):
-    def __init__(self, filter1, filter2, filter3, filter4):
-        super().__init__()
-        self.filter1 = filter1
-        self.filter2 = filter2
-        self.filter3 = filter3
-        self.filter4 = filter4
-
-
-        self.noise = tf.keras.layers.GaussianNoise(0.02)
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim),
-            tf.keras.layers.Dense(embedding_dim),
-        ])
-
-       #Cubo inicial y reshape
-        self.dense = tf.keras.layers.Dense(4 * 4 * 4 * filter1)
-        self.reshape = tf.keras.layers.Reshape((4, 4, 4, filter1))
-
-        # Bloque 1
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=False)
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.ReLU()
-
-        # Bloque 2
-        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=False)
-        self.film2 = FiLMLayer(filter2)
-        self.act2 = tf.keras.layers.ReLU()
-
-        # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=False)
-        self.film3 = FiLMLayer(filter3)
-        self.act3 = tf.keras.layers.ReLU()
-
-        self.conv4 = tf.keras.layers.Conv3DTranspose(filter4, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=False)
-        self.film4 = FiLMLayer(filter4)
-        self.act4 = tf.keras.layers.ReLU()
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear')
-
-    def call(self, inputs, training=True):
-        z_latent, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition)
-
-        concat = tf.concat([z_latent, z], axis=-1)
-
-        x = self.dense(concat)
-        x = self.reshape(x)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.film1(x, z)
-        x = self.noise(x, training = training)
-        x = self.act1(x)
-
-        x = self.conv2(x)
-        x = self.film2(x, z)
-        x = self.noise(x, training = training)
-        x = self.act2(x)
-
-        x = self.conv3(x)
-        x = self.film3(x, z)
-        x = self.noise(x, training = training)
-        x = self.act3(x)
-
-        x = self.conv4(x)
-        x = self.film4(x, z)
-        x = self.noise(x, training = training)
-        x = self.act4(x)
-
-        return self.out(x)
-
-
-
-
-class Generator_film_sigmoid(tf.keras.Model):
-    def __init__(self, filter1, filter2, filter3):
-        super().__init__()
-        self.filter1 = filter1
-        self.filter2 = filter2
-        self.filter3 = filter3
-
-        self.z_embedding = tf.keras.Sequential([
-            tf.keras.layers.Dense(embedding_dim),
-            tf.keras.layers.Dense(embedding_dim),
-        ])
-
-       #Cubo inicial y reshape
-        self.dense = tf.keras.layers.Dense(8 * 8 * 8 * filter1)
-        self.reshape = tf.keras.layers.Reshape((8, 8, 8, filter1))
-
-        # Bloque 1
-        self.conv1 = tf.keras.layers.Conv3DTranspose(filter1, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=False)
-        self.film1 = FiLMLayer(filter1)
-        self.act1 = tf.keras.layers.ReLU()
-
-        # Bloque 2
-        self.conv2 = tf.keras.layers.Conv3DTranspose(filter2, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=False)
-        self.film2 = FiLMLayer(filter2)
-        self.act2 = tf.keras.layers.ReLU()
-
-        # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
-        use_bias=False)
-        self.film3 = FiLMLayer(filter3)
-        self.act3 = tf.keras.layers.ReLU()
-
-        #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='sigmoid')
-
-    def call(self, inputs, training=True):
-        z_latent, z_condition = inputs
-
-        # Condición por el embedding
-        z = self.z_embedding(z_condition)
-
-        concat = tf.concat([z_latent, z], axis=-1)
-
-        # Dense y reshape del ruido---¿Debería poner también la condición desde el principio?
-        x = self.dense(concat)
-        x = self.reshape(x)
-
-        # Bloques con FiLM
-        x = self.conv1(x)
-        x = self.film1(x, z)
-        x = self.act1(x)
-
-        x = self.conv2(x)
-        x = self.film2(x, z)
-        x = self.act2(x)
-
-        x = self.conv3(x)
-        x = self.film3(x, z)
-        x = self.act3(x)
-
-        return self.out(x)
-
-
-
-
-
-
-class Generator_concat(tf.keras.Model): #TAL VEZ TENDRÍA QUE QUITAR BACHNORM
+class Generator_concat(tf.keras.Model): 
     def __init__(self, filter1, filter2, filter3):
         super().__init__()
         self.filter1 = filter1
@@ -746,9 +265,7 @@ class Generator_concat(tf.keras.Model): #TAL VEZ TENDRÍA QUE QUITAR BACHNORM
         concat_input = tf.concat([z_latent, z_embed], axis=-1)
         return self.net(concat_input)
 
-
-
-class Generator_concat_linear(tf.keras.Model): #TAL VEZ TENDRÍA QUE QUITAR BACHNORM
+class Generator_concat_linear(tf.keras.Model): 
     def __init__(self, filter1, filter2, filter3):
         super().__init__()
         self.filter1 = filter1

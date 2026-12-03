@@ -54,19 +54,19 @@ class Generator_film_linear_swish(tf.keras.Model):
         self.act2 = tf.keras.layers.ReLU()
 
         # Bloque 3
-        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
+        self.conv3 = tf.keras.layers.Conv3DTranspose(filter3, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
         use_bias=False)
         self.film3 = FiLMLayer(filter3)
         self.act3 = tf.keras.layers.ReLU()
 
 
-        self.conv4 = tf.keras.layers.Conv3DTranspose(filter4, 3, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
+        self.conv4 = tf.keras.layers.Conv3DTranspose(filter4, 4, strides=2, padding='same', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02),
         use_bias=False)
         self.film4 = FiLMLayer(filter4)
         self.act4 = tf.keras.layers.ReLU()
 
         #Última capa
-        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='linear')
+        self.out = tf.keras.layers.Conv3D(1, 3, padding='same', activation='softplus', kernel_initializer=tf.keras.initializers.RandomNormal(0.0, 0.02))
 
     def call(self, inputs, training=True):
         z_latent, z_condition = inputs
@@ -97,4 +97,7 @@ class Generator_film_linear_swish(tf.keras.Model):
         x = self.act4(x)
 
         return self.out(x)
+
+
+
 
