@@ -33,23 +33,10 @@ from training import Training
 from transforms import forward, backward
 
 
-trained_models_folder = "Prueba128/1-models"
-generated_images_folder = "Prueba128/1-images"
+trained_models_folder = "Results-128/psd-models"
+generated_images_folder = "Results-128/psd-images"
 os.makedirs(generated_images_folder, exist_ok = True)
 os.makedirs(trained_models_folder, exist_ok = True)
-
-"""
-#Cargamos las clases necesarias
-datos= Dataset(batch_size1, n_bar2, buffer_size = 918)
-
-#Cargamos los datos: número de partículas y redshift
-n_part, red = datos.load_npart("Data3D-128.hdf5")
-delta = datos.delta(n_part)
-forw = forward(delta+1)
-
-#Normalizamos el redshift
-z_vals = datos.factor_escala(red)
-"""
 
 
 #Cargamos las clases necesarias
@@ -57,7 +44,7 @@ batch_size1 = 17
 datos= Dataset(batch_size1, buffer_size = 918)
 imagenes = Fake_images(N = num_cv, image_size = image_size_128, trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder) 
 
-#Cargamos los datos: número de partículas y redshift
+#Cargamos los datos: número de partículas y redshift. Están guardados tras ahcer la transformación forward para que quepa mejor en memoria
 print("Cargamos los datos")
 file = "Results-128/datos_reales_final_c300.npz"
 

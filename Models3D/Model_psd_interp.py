@@ -26,14 +26,14 @@ for gpu in gpus:
 
 from preprocess_data import Dataset
 from config import batch_size, ncritic3, n_bar_64, image_size_64
-from architectures.generators import Generator_prueba
+from architectures.generators import Generator_film_linear_swish
 from architectures.discriminators import Discriminator_projection_swish
 from training import Training
 from transforms import forward
 
 
-trained_models_folder = "Prueba/interp-models"
-generated_images_folder = "Prueba/interp-images"
+trained_models_folder = "Results-64/interp-models"
+generated_images_folder = "Results-64/interp-images"
 os.makedirs(generated_images_folder, exist_ok = True)
 os.makedirs(trained_models_folder, exist_ok = True)
 
@@ -83,7 +83,7 @@ dataset = dataset.shuffle(buffer_size = len(cubos_final)).batch(batch_size, drop
 
 
 #Cargamos el Discriminador y Generador
-generator = Generator_prueba(filter1 = 256, filter2 = 128, filter3 = 64)
+generator = Generator_film_linear_swish(filter1 = 256, filter2 = 128, filter3 = 64)
 discriminator = Discriminator_projection_swish(filter1 = 32, filter2 = 64, filter3 = 128, layer = "F")
 
 

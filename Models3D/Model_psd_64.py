@@ -20,14 +20,14 @@ for gpu in gpus:
 
 from preprocess_data import Dataset
 from config import batch_size, ncritic3, n_bar_64, image_size_64
-from architectures.generators import Generator_prueba
+from architectures.generators import Generator_film_linear_swish
 from architectures.discriminators import Discriminator_projection_swish
 from training import Training
 from transforms import forward
 
 
-trained_models_folder = "Prueba/3-models"
-generated_images_folder = "Prueba/3-images"
+trained_models_folder = "Results64/psd-models"
+generated_images_folder = "Results64/psd-images"
 os.makedirs(generated_images_folder, exist_ok = True)
 os.makedirs(trained_models_folder, exist_ok = True)
 
@@ -48,7 +48,7 @@ psd_max, psd_min, mean_psd, _, _ = datos.load_psd("psd-data/PSD_delta_64.npz")
 dataset = datos.crea_dataset(forw, z_vals, psd_max, psd_min, mean_psd)
 
 #Cargamos el Discriminador y Generador
-generator = Generator_prueba(filter1 = 256, filter2 = 128, filter3 = 64)
+generator = Generator_film_linear_swish(filter1 = 256, filter2 = 128, filter3 = 64)
 discriminator = Discriminator_projection_swish(filter1 = 32, filter2 = 64, filter3 = 128, layer = "F")
 
 
