@@ -47,9 +47,9 @@ psd_mean_desnorm = psd_real_desnorm.reshape(num_classes, num_cv, -1).mean(axis=1
 imagenes = Fake_images(N = N, image_size = image_size_128, trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder)
 
 print("Generando y guardando imágenes falsas tal cual ... falta hacer backward")
-#gen_images = imagenes.generate_images(z_vals, f"best_psd_generator/epoch_{epoch}")
-#imagenes.save_data(f"datos_gen_{epoch}.npz", gen_images[0], gen_images[1])
-#del gen_images
+gen_images = imagenes.generate_images(z_vals, f"best_psd_generator/epoch_{epoch}")
+imagenes.save_data(f"datos_gen_{epoch}.npz", gen_images[0], gen_images[1])
+del gen_images
 
 print("Cargando datos generados tal cual...")
 norm_fake, labels_fake = imagenes.load_data(os.path.join(trained_models_folder, f"datos_gen_{epoch}.npz"))
@@ -97,6 +97,6 @@ histogramas.all_histogramas_curva(N, desnorm_fake_agrupados, data_real_agrupados
 
 
 #Coherencia temporal: pendiente de adaptar a 128^3 (coherencia_temp.py no está en el repositorio)
-#coherence(data_real, desnorm_fake, image_size = image_size_128, N = N)
+coherence(data_real, desnorm_fake, image_size = image_size_128, N = N)
 
-#imagenes.save_generated_vtk(desnorm_fake, z_vals, output_folder=os.path.join(trained_models_folder, f"vtk_epoch_{epoch}"), log_scale=True)
+imagenes.save_generated_vtk(desnorm_fake, z_vals, output_folder=os.path.join(trained_models_folder, f"vtk_epoch_{epoch}"), log_scale=True)

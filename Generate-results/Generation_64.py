@@ -45,8 +45,8 @@ psd_min_desnorm = psd_min_desnorm[0:34]
 
 imagenes = Fake_images(N = N, image_size = image_size_64, trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder) 
 print("Generando imágenes falsas...")
-#gen_images = imagenes.generate_images(z_vals, f"best_percent_generator/epoch_{epoch}")
-#imagenes.save_data(f"datos_gen_{epoch}.npz", gen_images[0], gen_images[1])
+gen_images = imagenes.generate_images(z_vals, f"best_psd_generator/epoch_{epoch}")
+imagenes.save_data(f"datos_gen_{epoch}.npz", gen_images[0], gen_images[1])
 
 
 #Cargamos los datos generados para calcular espectros
@@ -89,9 +89,9 @@ histogramas.all_histogramas_curva(N, desnorm_fake_agrupados, desnorm_data_agrupa
 
 
 #print("Comparamos coherencia temporal")
-#coherence(delta, desnorm_fake, image_size = image_size_64, N = N)
+coherence(delta, desnorm_fake, image_size = image_size_64, N = N)
 
 
-#imagenes.save_generated_vtk(desnorm_fake, z_vals, output_folder=os.path.join(trained_models_folder, f"vtk_epoch_{epoch}"), log_scale=True)
+imagenes.save_generated_vtk(desnorm_fake, z_vals, output_folder=os.path.join(trained_models_folder, f"vtk_epoch_{epoch}"), log_scale=True)
 
 
