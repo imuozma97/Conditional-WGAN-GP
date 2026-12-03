@@ -7,8 +7,8 @@ import tensorflow as tf
 
 def psd_loss_log(gen_psd, mean_psd, eps = 1e-12):
         
-    log_fake = tf.math.log1p(gen_psd + eps)
-    log_mean = tf.math.log1p(mean_psd+eps)
+    log_fake = tf.math.log(gen_psd + eps)
+    log_mean = tf.math.log(mean_psd + eps)
 
     psd_loss = (log_fake - log_mean)**2
 
