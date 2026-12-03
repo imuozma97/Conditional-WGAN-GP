@@ -11,16 +11,14 @@ from preprocess_data import Dataset
 from power import Power
 from config import batch_size, image_size_64, num_cv, n_bar_64
 from histo import Histogramas
-from gif import gif
 from transforms import forward, backward
 from coherencia_temp import coherence
 
 
-trained_models_folder = "Results-64/baseline-models"
+trained_models_folder = "Results-64/baseline-models" # A cambiar para el modelo con psd
 generated_images_folder = "Results-64/baseline-images"
-epoch = "00683"
+epoch = "00943"
 N = 100
-
 datos= Dataset(batch_size, buffer_size = 918)
 power = Power(image_size_64, physical_units = True)
 
@@ -47,8 +45,8 @@ psd_min_desnorm = psd_min_desnorm[0:34]
 
 imagenes = Fake_images(N = N, image_size = image_size_64, trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder) 
 print("Generando imágenes falsas...")
-gen_images = imagenes.generate_images(z_vals, f"best_psd_generator/epoch_{epoch}")
-imagenes.save_data(f"datos_gen_{epoch}.npz", gen_images[0], gen_images[1])
+#gen_images = imagenes.generate_images(z_vals, f"best_percent_generator/epoch_{epoch}")
+#imagenes.save_data(f"datos_gen_{epoch}.npz", gen_images[0], gen_images[1])
 
 
 #Cargamos los datos generados para calcular espectros
@@ -79,7 +77,7 @@ psd_real_desnorm = power.compute_all_psd(desnorm_data_agrupados)
 
 #AHORA COMPARAMOS LOS PSD DE LOS DATOS REALES Y FALSOS, TANTO NORMALIZADOS COMO DESNORMALIZADOS
 print("Comparando PSD de los datos reales y falsos ...")
-power.compare_psd_final(k_values, psd_mean_desnorm, psd_fake_desnorm, psd_real_desnorm, red, generated_images_folder, f"compare_psd_{epoch}", N)
+power.compare_psd_final(k_values, psd_mean_desnorm, psd_fake_desnorm, psd_real_desnorm, red, generated_images_folder, f"psd_final_{epoch}", N)
 
 power.error_media(k_values, psd_mean_desnorm, psd_fake_desnorm, psd_real_desnorm,  N)
 power.error_dispersion(k_values, psd_fake_desnorm, psd_real_desnorm, psd_mean_desnorm, N)
@@ -87,13 +85,13 @@ power.error_dispersion(k_values, psd_fake_desnorm, psd_real_desnorm, psd_mean_de
 
 print("Sacando histogramas ...")
 histogramas = Histogramas(generated_images_folder, red)
-histogramas.all_histogramas_curva(N, desnorm_fake_agrupados, desnorm_data_agrupados, "desnorm", epoch, red, f"compare_histo_{epoch}")
+histogramas.all_histogramas_curva(N, desnorm_fake_agrupados, desnorm_data_agrupados, "desnorm", epoch, red, f"histo_final_{epoch}")
 
 
 #print("Comparamos coherencia temporal")
-coherence(delta, desnorm_fake, image_size = image_size_64, N = N)
+#coherence(delta, desnorm_fake, image_size = image_size_64, N = N)
 
 
-imagenes.save_generated_vtk(desnorm_fake, z_vals, output_folder=os.path.join(trained_models_folder, f"vtk_epoch_{epoch}"), log_scale=True)
+#imagenes.save_generated_vtk(desnorm_fake, z_vals, output_folder=os.path.join(trained_models_folder, f"vtk_epoch_{epoch}"), log_scale=True)
 
 

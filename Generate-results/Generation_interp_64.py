@@ -14,9 +14,9 @@ from histo import Histogramas
 from gif import gif
 from transforms import forward, backward
 
-trained_models_folder = "Results-64/interp_dyn-models"
-generated_images_folder = "Training3D/interp_dyn-images"
-epoch = "00620"
+trained_models_folder = "Results-64/interp-models"
+generated_images_folder = "Results-64/interp-images"
+epoch = "00845"
 N=100
 
 datos= Dataset(batch_size, buffer_size = 918)
@@ -36,11 +36,6 @@ forw = forward(delta+1) #Esto es lo que recibe la red
 forw = forw.numpy()
 cubos_final = forw.reshape(-1, 34, 64, 64, 64, 1)[:, mask]
 cubos_final = cubos_final.reshape(-1, 64, 64, 64, 1)
-
-desnorm_data = backward(cubos_final) -1 #Esto es delta
-print("desnorm shape", desnorm_data.shape)
-desnorm_data_agrupados = datos.reordenacion_nueva(num_cv, 31, desnorm_data)
-
 
 
 #Ahora los cubos de validación
@@ -70,13 +65,12 @@ k_values = power.k_centers
 
 imagenes = Fake_images(N = N, image_size = image_size_64, trained_models_folder = trained_models_folder, generated_images_folder = generated_images_folder) 
 print("Generando imágenes falsas...")
-gen_images = imagenes.generate_images_interpolated(z_validation, f"best_psd_generator/epoch_{epoch}", 3)
-imagenes.save_data(f"datos_validation_{epoch}.npz", gen_images[0], gen_images[1])
+#gen_images = imagenes.generate_images_interpolated(z_validation, f"best_psd_generator/epoch_{epoch}", 3)
+#imagenes.save_data(f"datos_validation_{epoch}.npz", gen_images[0], gen_images[1])
 
 
 print("Cargando datos generados...")
 norm_fake, labels_fake = imagenes.load_data(os.path.join(trained_models_folder, f"datos_validation_{epoch}.npz"))
-norm_fake_agrupados = datos.reordenacion_nueva(N, 3, norm_fake)
 
 #Desnormalizamos los datos generados
 
@@ -85,25 +79,26 @@ desnorm_fake_agrupados  = datos.reordenacion_nueva(N, 3, desnorm_fake)
 
 
 print("Calculando PSD de los datos falsos desnormalizados...")
-psd_fake_desnorm = power.compute_all_psd(desnorm_fake_agrupados)
-psd_fake_desnorm_medio = power.compute_all_mean_nuevo(psd_fake_desnorm, N, 3)
-psd_fake_desnorm_mean = psd_fake_desnorm_medio[0]
-psd_fake_desnorm_max = psd_fake_desnorm_medio[1]
-psd_fake_desnorm_min = psd_fake_desnorm_medio[2]
-
-
+psd_fake_desnorm = power.compute_all_psd(desnorm_fake_agrupados).numpy()
 psd_real_val = power.compute_all_psd(desnorm_data_agrupados_val).numpy()
-psd_mean_val = power.compute_all_mean_nuevo(psd_real_val, num_cv, 3)[0]
+psd_mean_val = psd_real_val.reshape(len(indices), num_cv, -1).mean(axis = 1)
 
 print("Comparando PSD de los datos reales y falsos desnormalizados...")
 power.compare_psd_final(k_values, psd_mean_val, psd_fake_desnorm, psd_real_val, red[indices], generated_images_folder, f"compare_psd_claude_{epoch}", N)
-power.error_media(k_values, psd_mean_val, psd_fake_desnorm, psd_real_val, N)
-power.error_dispersion(k_values, psd_fake_desnorm, psd_real_val, psd_mean_val, N)
+res_media = power.error_media(k_values, psd_mean_val, psd_fake_desnorm, psd_real_val, N)
+res_disp = power.error_dispersion(k_values, psd_fake_desnorm, psd_real_val, psd_mean_val, N)
 
 print("Sacando histogramas ...")
 histogramas = Histogramas(generated_images_folder, red[indices])
-histogramas.all_histogramas_curva(N, desnorm_fake_agrupados, desnorm_data_agrupados_val, "desnorm", epoch, red[indices], f"new_compare_histo_claude_{epoch}", n_keep=None)
+res_histo = histogramas.all_histogramas_curva(N, desnorm_fake_agrupados, desnorm_data_agrupados_val, "desnorm", epoch, red[indices], f"new_compare_histo_claude_{epoch}", n_keep = None)
 
 
+print("\n===== Modelo de interpolación, redshifts de validación =====")
+print("z:", np.round(np.ravel(red)[indices], 2))
+print("E_mu por z:", np.round(res_media["error_media"], 4), " media:", round(float(res_media["error_media"].mean()), 4))
+print("Cobertura por z:", np.round(res_media["cobertura"], 3), " media:", round(float(res_media["cobertura"].mean()), 3))
+print("E_sigma por z:", np.round(np.mean(np.abs(res_disp), axis = 1), 4), " media:", round(float(np.mean(np.abs(res_disp))), 4), " sesgo:", round(float(np.mean(res_disp)), 4))
+print("Histograma, error de la media por z:", np.round([r["err_media"] for r in res_histo], 4))
+print("Histograma, error de la dispersión por z:", np.round([r["err_disp"] for r in res_histo], 4))
 
 
