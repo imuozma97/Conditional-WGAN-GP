@@ -4,6 +4,7 @@ Archivo que contiene la clase Power
 import tensorflow as tf 
 import numpy as np
 import matplotlib.pyplot as plt
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42})
 import os
 from config import boxsize, num_classes, num_cv
 
@@ -401,7 +402,7 @@ class Power(tf.keras.Model):
             ax1.plot(k_values, mean_real_i, '-o', markevery = 2, ms=4, color='blue', label=r"$\overline{\mathrm{PSD}}_{\mathrm{real}}$")
             ax1.plot(k_values, mean_fake_i, '-o', markevery = 2, ms=4, color='red', label=r"$\overline{\mathrm{PSD}}_{\mathrm{generated}}$")
             ax1.fill_between(k_values, lo_real, hi_real, color='blue', alpha=0.2, label=r"$\mathrm{Range}_{\mathrm{real}}$")
-            ax1.fill_between(k_values, lo_fake, hi_fake, color='red', alpha=0.25, label=r"$P_{%d}$–$P_{%d}$ generated" % (p_lo, p_hi))
+            ax1.fill_between(k_values, lo_fake, hi_fake, color='red', alpha=0.25, label=r"$(P_{%d}$–$P_{%d})_{\mathrm{generated}}$" % (p_lo, p_hi))
 
             ax1.set_yscale('log')
             ax1.set_ylabel(r"$P(k)$ [$(h^{-1}\,\mathrm{Mpc})^3$]", fontsize=20)
@@ -411,7 +412,9 @@ class Power(tf.keras.Model):
             ax1.set_title(r"$z \sim " + z_str + r"$", fontsize=26)
             ax1.tick_params(axis = 'y', labelsize = 18)
 
-            ax1.legend(fontsize=14)
+
+            if i == 0:
+                ax1.legend(fontsize=14)
 
             ax2.plot(k_values, residuals, color='green', linewidth=1.5)
             ax2.axhline(0, color='gray', linewidth=1)
@@ -426,7 +429,7 @@ class Power(tf.keras.Model):
             if not os.path.exists(path):
                 os.makedirs(path)
 
-            plt.savefig(os.path.join(path, f"psd_{i:02d}.png"), bbox_inches='tight', format='png')
+            plt.savefig(os.path.join(path, f"psd_{i:02d}.pdf"), bbox_inches='tight', format='pdf')
             plt.close(fig)
 
 

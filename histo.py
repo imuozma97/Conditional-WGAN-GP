@@ -3,6 +3,7 @@ Archivo para generar las funciones de los histogramas
 """
 
 import matplotlib.pyplot as plt
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42})
 import os
 import numpy as np
 from config import num_classes, num_cv
@@ -370,7 +371,7 @@ class Histogramas:
 
 
     def histograma_curva(self, data1, data2, tipo, epoch, redshift, carpeta, i = None,
-                          n_keep = 90, nb = 50, dequant = True, min_count = 10, p_lo = 5, p_hi = 95, seed = 0, guardar_figuras = True):
+                          n_keep = 100, nb = 50, dequant = True, min_count = 10, p_lo = 5, p_hi = 95, seed = 0, guardar_figuras = True):
         """
         Número de celdas por bin frente a 1+delta, en curvas: generados (data1) frente a reales (data2).
           - Bins logarítmicos de igual anchura en log10(1+delta), fijados SOLO con los reales.
@@ -447,19 +448,21 @@ class Histogramas:
                                        gridspec_kw = {'height_ratios': [3, 1], 'hspace': 0.05})
 
         ax1.fill_between(centers, lo_r, hi_r, color = 'blue', alpha = 0.2, lw = 0, label=r"$\mathrm{Range}_{\mathrm{real}}$")
-        ax1.fill_between(centers, lo_f, hi_f, color = 'red', alpha = 0.2, lw = 0, label = r"$P_{%d}$–$P_{%d}$ generated" % (p_lo, p_hi))
+        ax1.fill_between(centers, lo_f, hi_f, color = 'red', alpha = 0.2, lw = 0, label=r"$(P_{%d}$–$P_{%d})_{\mathrm{generated}}$" % (p_lo, p_hi))
         ax1.plot(centers, m_r, '-', color = 'blue', lw = 1.8, label = "Real (mean)")
         ax1.plot(centers, m_f, '--', color = 'red', lw = 1.8, label = "Generated (mean)")
         ax1.set_xscale('log'); ax1.set_yscale('log')
         ax1.set_ylim(0.1, 1e6 if data2[0].size <= 64**3 else 1e7)
         #ax1.set_xlim(5e-2, 5e4)
-        ax1.set_xlim(1e-3, 5e4)
+        ax1.set_xlim(1e-2, 5e4)
         ax1.set_ylabel("N", fontsize = 20)
         z = float(np.ravel(redshift)[i])
         z_str = f"{z:.1f}".rstrip("0").rstrip(".")
         ax1.set_title(r"$z \sim " + z_str + r"$", fontsize = 26)
         ax1.tick_params(axis = 'y', labelsize = 16)
-        ax1.legend(fontsize = 12, loc = 'upper right')
+        
+        if i == 4:
+            ax1.legend(fontsize = 12, loc = 'upper right')
 
         ax2.fill_between(centers, -ruido, ruido, color = 'gray', alpha = 0.3, lw = 0)
         ax2.axhline(0, color = 'gray', linewidth = 1)
@@ -470,7 +473,7 @@ class Histogramas:
         ax2.tick_params(axis = 'both', labelsize = 16)
 
         os.makedirs(os.path.join(self.generated_images_folder, carpeta), exist_ok = True)
-        plt.savefig(os.path.join(self.generated_images_folder, carpeta, f"histo_{i:02d}.png"), dpi = 300, bbox_inches = 'tight')
+        plt.savefig(os.path.join(self.generated_images_folder, carpeta, f"histo_{i:02d}.pdf"), bbox_inches = 'tight')
         plt.close(fig)
 
         return out

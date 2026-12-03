@@ -16,10 +16,14 @@ from psd_utils import psd_out_of_band_fraction, psd_loss_log
 from loss_plot import plot_loss_graph
 from transforms import backward
 
+from monitor import Monitor
+
 
 class Training(tf.keras.Model):
 
-    def __init__(self, data_class, discriminator, generator, batch_size, ncritic, trained_models_folder, generated_images_folder,  lambda_term, image_size, use_psd_loss = True):
+    def __init__(self, data_class, discriminator, generator, batch_size, ncritic, trained_models_folder, generated_images_folder,
+                 lambda_term, image_size, use_psd_loss = True,
+                 grad_ratio = 1.0, lambda_beta = 0.99, lambda_max = 1000.0, warmup_epochs = 0):
         super().__init__()
         self.discriminator = discriminator
         self.generator = generator
@@ -33,9 +37,15 @@ class Training(tf.keras.Model):
         self.lambda_term = lambda_term
         self.image_size = image_size
 
-        self.power = Power(self.image_size, physical_units = True) 
+        self.power = Power(self.image_size, physical_units = True)  
 
-        self.lambda_psd = tf.Variable(0.0, trainable=False, dtype=tf.float32, name="lambda_psd")
+        # lambda_t = r * ||grad L_adv|| / ||grad L_psd||, suavizado con una media móvil (EMA)
+        self.grad_ratio_value = grad_ratio
+        self.warmup_epochs = warmup_epochs
+        self.lambda_beta = lambda_beta
+        self.lambda_max = lambda_max
+        self.grad_ratio = tf.Variable(0.0, trainable=False, dtype=tf.float32, name="grad_ratio")
+        self.lambda_psd = tf.Variable(-1.0, trainable=False, dtype=tf.float32, name="lambda_psd")  # -1 = EMA sin iniciar
 
 
 
@@ -72,42 +82,51 @@ class Training(tf.keras.Model):
             self.d_optimizer.apply_gradients(zip(grads_disc, self.discriminator.trainable_variables))
 
             # Generador
-        noise = tf.random.normal([self.batch_size, latent_dim]) 
-        with tf.GradientTape() as gen_tape:
-                
+        noise = tf.random.normal([self.batch_size, latent_dim])
+        with tf.GradientTape(persistent=True) as gen_tape:
+
             generated_images = self.generator([noise, z_values], training=True)
             delta = backward(generated_images) - 1
             psd_gen = self.power.compute_all_psd(delta)
 
             fake_predictions = self.discriminator([generated_images, z_values], training=True)
-                    
+
             loss_adv = -tf.reduce_mean(fake_predictions)
             percent = psd_out_of_band_fraction(psd_gen, psd_min, psd_max)
+            loss_psd = psd_loss_log(psd_gen, psd_mean)
 
-            loss_psd = psd_loss_log(psd_gen, psd_mean) 
+        g_vars = self.generator.trainable_variables
+        grads_adv = gen_tape.gradient(loss_adv, g_vars)
+        grads_psd = gen_tape.gradient(loss_psd, g_vars)
+        del gen_tape
+        grads_psd = [tf.zeros_like(v) if g is None else g for g, v in zip(grads_psd, g_vars)]
 
-            if self.use_psd_loss:
-                gen_loss = loss_adv + self.lambda_psd*loss_psd
-            else:  
-                gen_loss = loss_adv
-                
+        norm_adv = tf.linalg.global_norm(grads_adv)
+        norm_psd = tf.linalg.global_norm(grads_psd)
+        dot = tf.add_n([tf.reduce_sum(ga * gp) for ga, gp in zip(grads_adv, grads_psd)])
+        cos_adv_psd = dot / (norm_adv * norm_psd + 1e-12)   # < 0: los dos términos tiran en sentidos opuestos
 
-        grads_gen = gen_tape.gradient(gen_loss, self.generator.trainable_variables)
+        if self.use_psd_loss:
+            lambda_t = self.grad_ratio * norm_adv / (norm_psd + 1e-12)
+            lambda_t = tf.clip_by_value(lambda_t, 0.0, self.lambda_max)
+            lam = tf.where(self.lambda_psd < 0.0, lambda_t,
+                           self.lambda_beta * self.lambda_psd + (1.0 - self.lambda_beta) * lambda_t)
+            self.lambda_psd.assign(lam)
+            grads_gen = [ga + lam * gp for ga, gp in zip(grads_adv, grads_psd)]
+            gen_loss = loss_adv + lam * loss_psd
+        else:
+            lam = tf.constant(0.0)
+            grads_gen = grads_adv
+            gen_loss = loss_adv
 
         norm_gen = tf.linalg.global_norm(grads_gen)
-        #norm_psd = tf.linalg.global_norm(grads_psd)
-        #norm_adv = tf.linalg.global_norm(grads_adv)
-    
-            
-        self.g_optimizer.apply_gradients(zip(grads_gen, self.generator.trainable_variables))
+        self.g_optimizer.apply_gradients(zip(grads_gen, g_vars))
             
         ratio1 = norm_disc / (norm_gen + 1e-8)
         #ratio2 = norm_adv / (norm_psd + 1e-8)
         #ratio3 = norm_disc / (norm_adv + 1e-8)
 
-        return wass_loss, disc_loss_real, disc_loss_fake, gen_loss, loss_psd, percent, grads_norm_mean, ratio1, norm_disc, norm_gen #,psd_gen, psd_max, psd_min, 
-        
-    
+        return wass_loss, disc_loss_real, disc_loss_fake, gen_loss, loss_psd, percent, grads_norm_mean, ratio1, norm_disc, norm_gen, lam, norm_adv, norm_psd, cos_adv_psd
 
 
 
@@ -120,6 +139,7 @@ class Training(tf.keras.Model):
         
         loss_file = os.path.join(self.trained_models_folder, "loss_data.json")
 
+        data = {}
         # Restaurar si existe un checkpoint previo
         if checkpoint_manager.latest_checkpoint:
             print(f"Restaurando desde {checkpoint_manager.latest_checkpoint}")
@@ -149,6 +169,13 @@ class Training(tf.keras.Model):
                 best_epoch_psd = data.get('best_epoch_psd', [])
                 best_epoch_percent = data.get('best_epoch_percent', [])
 
+                lambdas = data.get('lambda_psd', [])
+                norms_adv = data.get('norm_adv', [])
+                norms_psd = data.get('norm_psd', [])
+                cosines = data.get('cos_adv_psd', [])
+                if lambdas:
+                    self.lambda_psd.assign(lambdas[-1])
+
                 best_percent_metric = best_percent[-1]
                 best_psd_metric = best_psd[-1]
 
@@ -175,9 +202,17 @@ class Training(tf.keras.Model):
             best_percent_metric = float("inf")
             best_psd_metric = float("inf")
             best_psd, best_epoch_psd, best_percent, best_epoch_percent = [], [], [], []
+
+            lambdas, norms_adv, norms_psd, cosines = [], [], [], []
         
-            
+          
+        monitor = Monitor(data)
+        monitor.inicio_sesion(start_epoch)  
         for epoch in range(start_epoch, epochs):
+            self.grad_ratio.assign(self.grad_ratio_value if epoch >= self.warmup_epochs else 0.0)
+            if epoch <= self.warmup_epochs and self.warmup_epochs > 0:
+                self.lambda_psd.assign(-1.0)   # reinicia la EMA: al acabar el warm-up arranca en lambda_t
+            lam_ep, nadv_ep, npsd_ep, cos_ep = 0, 0, 0, 0
             self.current_epoch = epoch
             batch_count = 0
             wass_loss, disc_loss_r, disc_loss_f  = 0, 0, 0
@@ -191,6 +226,7 @@ class Training(tf.keras.Model):
             
             print('Currently training on epoch {} (out of {}).'.format(epoch, epochs))
 
+            monitor.inicio_epoca()
             for image_batch in dataset_train:
                 losses = self.train_step(image_batch)
                 wass_loss += -losses[0]
@@ -206,6 +242,11 @@ class Training(tf.keras.Model):
                 ratio1 += losses[7]
                 norm_disc += losses[8]
                 norm_gen += losses[9]
+
+                lam_ep += losses[10]
+                nadv_ep += losses[11]
+                npsd_ep += losses[12]
+                cos_ep += losses[13]
                 
                 #psd_gen_batch = losses[8]
                 #psd_max_batch = losses[9]
@@ -216,7 +257,7 @@ class Training(tf.keras.Model):
                     
                 batch_count += 1
                     
-
+            monitor.fin_batches(wass_loss)
             wass_loss /= batch_count
             disc_loss_r /= batch_count
             disc_loss_f /= batch_count
@@ -302,6 +343,13 @@ class Training(tf.keras.Model):
 
             epoch_vect.append(epoch)
 
+            lambdas.append(float((lam_ep / batch_count).numpy()))
+            norms_adv.append(float((nadv_ep / batch_count).numpy()))
+            norms_psd.append(float((npsd_ep / batch_count).numpy()))
+            cosines.append(float((cos_ep / batch_count).numpy()))
+            print(f'  lambda medio = {lambdas[-1]:.4g}, |g_adv| = {norms_adv[-1]:.3g}, |g_psd| = {norms_psd[-1]:.3g}, cos = {cosines[-1]:.3f}')
+            
+            monitor.fin_epoca()
             checkpoint.epoch.assign(epoch)
             checkpoint_manager.save()
 
@@ -324,7 +372,12 @@ class Training(tf.keras.Model):
                         'best_epoch_percent' : best_epoch_percent,
                         'ratio1' : ratios1, 
                         'norm_disc' : norms_disc, 
-                        'norm_gen' : norms_gen
+                        'nom_gen' : norms_gen,
+                        'lambda_psd' : lambdas,
+                        'norm_adv' : norms_adv,
+                        'norm_psd' : norms_psd,
+                        'cos_adv_psd' : cosines,
+                        **monitor.a_dict(epoch),
                     }, f)
             os.replace(tmp_file, loss_file)
 
